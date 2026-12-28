@@ -29,6 +29,17 @@ case "$architecture:$(uname -m)" in
         ;;
 esac
 
+project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+service_user=${SUDO_USER:-$(id -un)}
+service_home=$(getent passwd "$service_user" | cut -d: -f6)
+if [[ $service_home != /* || ! -d $service_home ]]; then
+    printf '%s\n' 'Не удалось найти домашний каталог пользователя для развёртывания.' >&2
+    exit 1
+fi
+
+exec 9>/run/lock/raspberry-init.lock
+flock 9
+
 printf '%s\n' 'Обновление списков пакетов'
 apt-get -o APT::Update::Error-Mode=any update
 
@@ -72,5 +83,36 @@ fi
 printf '%s\n' 'Установка Docker Engine и Docker Compose'
 apt-get --assume-yes --no-remove install \
     docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+services_dir=$service_home/raspberry-services
+dockge_dir=$services_dir/dockge
+beszel_dir=$services_dir/stacks/beszel
+docker_config=$(getent passwd root | cut -d: -f6)/.docker
+
+runuser -u "$service_user" -- bash -eu -c '
+    umask 027
+    mkdir -p -- "$2" "$3"
+    if [[ ! -e $2/compose.yaml ]]; then
+        install -m 0644 -- "$1/services/dockge/compose.yaml" "$2/compose.yaml"
+    fi
+    if [[ ! -e $3/compose.yaml ]]; then
+        install -m 0644 -- "$1/services/beszel/compose.yaml" "$3/compose.yaml"
+    fi
+' bash "$project_dir" "$dockge_dir" "$beszel_dir"
+
+deploy_compose() {
+    local directory=$1
+    shift
+    HOME="$service_home" docker --config "$docker_config" --host unix:///var/run/docker.sock \
+        compose --project-directory "$directory" "$@"
+}
+
+printf '%s\n' 'Развёртывание Dockge и Beszel Hub'
+deploy_compose "$dockge_dir" up -d --wait --wait-timeout 180
+deploy_compose "$beszel_dir" up -d --wait --wait-timeout 180 beszel
+
+printf '%s\n' 'Подключение локального агента Beszel'
+runuser -u "$service_user" -- python3 "$project_dir/services/beszel/register-agent.py" "$services_dir"
+deploy_compose "$beszel_dir" --profile agent up -d --wait --wait-timeout 180
 
 printf '%s\n' 'Первичная настройка завершена.'

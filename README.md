@@ -4,7 +4,7 @@
 
 `setup.sh` обновляет списки пакетов APT и устанавливает доступные обновления без удаления пакетов. Из репозиториев системы он устанавливает Git, OpenSSH (клиент и сервер), `curl`, `wget`, `htop`, `ca-certificates`, Python 3, Rust (`rustc`) и Cargo.
 
-Docker Engine, Buildx и плагин Docker Compose устанавливаются из официального репозитория Docker. [Инструкция Docker для Debian](https://docs.docker.com/engine/install/debian/)
+Docker Engine, Buildx и плагин Docker Compose устанавливаются из официального репозитория Docker. В конце скрипт запускает Dockge, Beszel Hub и локальный агент Beszel. [Инструкция Docker для Debian](https://docs.docker.com/engine/install/debian/)
 
 ## Запуск
 
@@ -18,7 +18,7 @@ cd raspberry-init
 sudo ./setup.sh
 ```
 
-Скрипт можно запускать повторно из той же папки командой `sudo ./setup.sh`. Если после обновления ядра нужна перезагрузка, выполните `sudo reboot` самостоятельно.
+Скрипт ждёт готовности контейнеров и при повторном запуске использует существующие Compose-файлы, учётные данные и тома Docker. Если после обновления ядра нужна перезагрузка, выполните `sudo reboot` самостоятельно.
 
 После установки проверьте версии инструментов и запустите тестовый контейнер.
 
@@ -64,28 +64,9 @@ ssh -N -L 5001:127.0.0.1:5001 -L 8090:127.0.0.1:8090 pi@pi.local
 - [Dockge](http://localhost:5001) управляет стеками из `~/raspberry-services/stacks`.
 - [Beszel](http://localhost:8090) показывает состояние Raspberry Pi и контейнеров.
 
-### Развёртывание на новой системе
+### Первый вход
 
-Выполните команды на Raspberry Pi из корня репозитория под пользователем с доступом к Docker.
+- При первом открытии Dockge создайте администратора в веб-интерфейсе. В меню **Scan Stacks Folder** можно обновить список стеков.
+- На новой установке `setup.sh` создаёт администратора Beszel и сохраняет логин и сгенерированный пароль в `~/raspberry-services/.beszel-admin.json` с правами `0600`. После входа проверьте, что система **Raspberry Pi** получила статус **Up**.
 
-```sh
-install -D -m 0644 services/dockge/compose.yaml ~/raspberry-services/dockge/compose.yaml
-install -D -m 0644 services/beszel/compose.yaml ~/raspberry-services/stacks/beszel/compose.yaml
-docker compose -f ~/raspberry-services/dockge/compose.yaml up -d --wait
-docker compose -f ~/raspberry-services/stacks/beszel/compose.yaml up -d --wait beszel
-```
-
-При первом входе создайте администратора в каждой панели. В Dockge выберите **Scan Stacks Folder**, чтобы увидеть стек Beszel. В Beszel нажмите **Add System**, введите `/beszel_socket/beszel.sock` в поле **Host / IP**, скопируйте **Public Key** и **Token** и сохраните систему.
-
-В каталоге стека Beszel сохраните **Public Key** в `.agent-key`, а **Token** в `.agent-token`. Запустите агент после сохранения обоих файлов.
-
-```sh
-cd ~/raspberry-services/stacks/beszel
-umask 077
-nano .agent-key
-nano .agent-token
-printf '%s\n' COMPOSE_PROFILES=agent > .env
-docker compose up -d --wait
-```
-
-Проверьте `docker compose ps` в каждом каталоге и убедитесь, что система в Beszel получила статус **Up**. Данные Dockge и Beszel сохраняются в именованных томах Docker.
+Скрипт хранит конфигурации в `~/raspberry-services/dockge` и `~/raspberry-services/stacks/beszel`. Путь `~` относится к домашнему каталогу пользователя, который запустил `sudo`. Если Beszel Hub уже настроен, а файлов локального агента ещё нет, скрипт может запросить данные существующего администратора в терминале.
