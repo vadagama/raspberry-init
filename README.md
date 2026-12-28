@@ -2,11 +2,13 @@
 
 Проект для автоматизации первичной настройки Raspberry Pi.
 
-`setup.sh` обновляет списки пакетов APT, устанавливает доступные обновления без удаления установленных пакетов и добавляет `ca-certificates`, `curl` и `git`.
+`setup.sh` обновляет списки пакетов APT и устанавливает доступные обновления без удаления пакетов. Из репозиториев системы он устанавливает Git, OpenSSH (клиент и сервер), `curl`, `wget`, `htop`, `ca-certificates`, Python 3, Rust (`rustc`) и Cargo.
+
+Docker Engine, Buildx и плагин Docker Compose устанавливаются из официального репозитория Docker. [Инструкция Docker для Debian](https://docs.docker.com/engine/install/debian/)
 
 ## Запуск
 
-Понадобится Raspberry Pi с Raspberry Pi OS или Debian, доступом в интернет и правами `sudo`. Выполните команды в терминале на Raspberry Pi.
+Понадобится Raspberry Pi с Raspberry Pi OS или Debian на базе Bookworm (12) или Trixie (13), доступом в интернет и правами `sudo`. Поддерживаются `arm64` и `armhf` на процессорах ARMv7 и новее. Выполните команды в терминале на Raspberry Pi.
 
 Если Git ещё не установлен, выполните `sudo apt-get update && sudo apt-get install git`.
 
@@ -17,6 +19,15 @@ sudo ./setup.sh
 ```
 
 Скрипт можно запускать повторно из той же папки командой `sudo ./setup.sh`. Если после обновления ядра нужна перезагрузка, выполните `sudo reboot` самостоятельно.
+
+После установки проверьте версии инструментов и запустите тестовый контейнер.
+
+```sh
+rustc --version
+cargo --version
+docker compose version
+sudo docker run --rm hello-world
+```
 
 ## Что уже установлено на Raspberry Pi
 
