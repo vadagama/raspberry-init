@@ -1,0 +1,15 @@
+services:
+  dockge:
+    image: louislam/dockge:1.5.0
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:5001:5001
+    environment:
+      DOCKGE_STACKS_DIR: ${HOME}/raspberry-services/stacks
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${HOME}/raspberry-services/stacks:${HOME}/raspberry-services/stacks
+      - data:/app/data
+
+volumes:
+  data:

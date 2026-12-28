@@ -46,3 +46,46 @@ sudo docker run --rm hello-world
 | Docker Compose | 2.40.3 |
 
 SSH-сервер активен, подключение по Wi-Fi проверено. У Docker включён автозапуск. Запуск контейнеров через `docker` и `docker compose` проверен без `sudo`.
+
+## Dockge и Beszel
+
+Dockge 1.5.0 управляет стеками Docker Compose. Beszel 0.21.2 собирает метрики Raspberry Pi и Docker-контейнеров через локальный агент. Compose-файлы лежат в [`services/dockge`](services/dockge) и [`services/beszel`](services/beszel). [Документация Dockge](https://github.com/louislam/dockge) · [Документация Beszel](https://beszel.dev/guide/getting-started)
+
+На `pi.local` работают Dockge, Beszel Hub и Beszel Agent. Raspberry Pi добавлен в Beszel, получение метрик проверено.
+
+### Подключение к панелям
+
+Панели слушают на `127.0.0.1` на Raspberry Pi. Откройте SSH-туннель с компьютера, на котором будете пользоваться панелями.
+
+```sh
+ssh -N -L 5001:127.0.0.1:5001 -L 8090:127.0.0.1:8090 pi@pi.local
+```
+
+- [Dockge](http://localhost:5001) управляет стеками из `~/raspberry-services/stacks`.
+- [Beszel](http://localhost:8090) показывает состояние Raspberry Pi и контейнеров.
+
+### Развёртывание на новой системе
+
+Выполните команды на Raspberry Pi из корня репозитория под пользователем с доступом к Docker.
+
+```sh
+install -D -m 0644 services/dockge/compose.yaml ~/raspberry-services/dockge/compose.yaml
+install -D -m 0644 services/beszel/compose.yaml ~/raspberry-services/stacks/beszel/compose.yaml
+docker compose -f ~/raspberry-services/dockge/compose.yaml up -d --wait
+docker compose -f ~/raspberry-services/stacks/beszel/compose.yaml up -d --wait beszel
+```
+
+При первом входе создайте администратора в каждой панели. В Dockge выберите **Scan Stacks Folder**, чтобы увидеть стек Beszel. В Beszel нажмите **Add System**, введите `/beszel_socket/beszel.sock` в поле **Host / IP**, скопируйте **Public Key** и **Token** и сохраните систему.
+
+В каталоге стека Beszel сохраните **Public Key** в `.agent-key`, а **Token** в `.agent-token`. Запустите агент после сохранения обоих файлов.
+
+```sh
+cd ~/raspberry-services/stacks/beszel
+umask 077
+nano .agent-key
+nano .agent-token
+printf '%s\n' COMPOSE_PROFILES=agent > .env
+docker compose up -d --wait
+```
+
+Проверьте `docker compose ps` в каждом каталоге и убедитесь, что система в Beszel получила статус **Up**. Данные Dockge и Beszel сохраняются в именованных томах Docker.
